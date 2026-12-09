@@ -1,0 +1,90 @@
+{
+  "version": 1,
+  "global": {
+    "output": {
+      "format": "png",
+      "default_aspect_ratio": "9:16"
+    }
+  },
+  "categories": [
+    {
+      "id": "ai_body_beauty",
+      "name": "AI Body & Beauty",
+      "subTitle": "Enhance, reshape and restyle your photos",
+      "templates": [
+        {
+          "id": "butt_enhancement",
+          "name": "AI Butt Enhancement",
+          "preview_url": "https://YOUR-CDN/templates/butt_enhancement.jpg",
+          "endpoint": "/api/butt-enhancement",
+          "provider_path": "/api/portrait/editing/ai-butt-enhancement",
+          "num_inputs": 1,
+          "min_people": 1,
+          "aspect_ratio": "9:16",
+          "cost_coins": 10,
+          "gender": "all"
+        },
+        {
+          "id": "try_on_clothes_pro",
+          "name": "Try on Clothes Pro",
+          "preview_url": "https://YOUR-CDN/templates/try_on_clothes_pro.jpg",
+          "endpoint": "/api/try-on-clothes-pro",
+          "provider_path": "/api/portrait/editing/try-on-clothes-pro",
+          "num_inputs": 3,
+          "min_people": 1,
+          "aspect_ratio": "9:16",
+          "cost_coins": 20,
+          "gender": "all"
+        },
+        {
+          "id": "breast_expansion",
+          "name": "AI Breast Expansion",
+          "preview_url": "https://YOUR-CDN/templates/breast_expansion.jpg",
+          "endpoint": "/api/breast-expansion",
+          "provider_path": "/api/portrait/editing/ai-big-tits",
+          "num_inputs": 1,
+          "min_people": 1,
+          "aspect_ratio": "9:16",
+          "cost_coins": 10,
+          "gender": "all"
+        },
+        {
+          "id": "lip_bite_expressions",
+          "name": "AI Lip Bite Expressions",
+          "preview_url": "https://YOUR-CDN/templates/lip_bite_expressions.jpg",
+          "endpoint": "/api/lip-bite-expressions",
+          "provider_path": "/api/portrait/effects/ai-lip-bite-expressions",
+          "num_inputs": 1,
+          "min_people": 1,
+          "aspect_ratio": "1:1",
+          "cost_coins": 15,
+          "gender": "all"
+        },
+        {
+          "id": "red_lip_gloss",
+          "name": "AI Red Lip Gloss",
+          "preview_url": "https://YOUR-CDN/templates/red_lip_gloss.jpg",
+          "endpoint": "/api/red-lip-gloss",
+          "provider_path": "/api/portrait/effects/ai-red-lip-gloss",
+          "num_inputs": 1,
+          "min_people": 1,
+          "aspect_ratio": "9:16",
+          "cost_coins": 10,
+          "gender": "all"
+        },
+        {
+          "id": "waist_slimming",
+          "name": "AI Waist Slimming",
+          "preview_url": "https://YOUR-CDN/templates/waist_slimming.jpg",
+          "endpoint": "/api/waist-slimming",
+          "provider_path": "/api/portrait/editing/ai-waist-slimming",
+          "num_inputs": 1,
+          "min_people": 1,
+          "aspect_ratio": "9:16",
+          "cost_coins": 10,
+          "gender": "all"
+        }
+      ]
+    }
+  ]
+}

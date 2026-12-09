@@ -1,0 +1,57 @@
+import { ApiError } from "../errors.js";
+import { detectImageType, postForm, pollTask, extractImageUrl } from "../ailab/client.js";
+import { removeUploads } from "../middlewares/upload.js";
+
+/** Checks the uploaded files against the feature's definition. Returns them in AILab's field names. */
+function collectFiles(feature, req) {
+  const out = [];
+  for (const def of feature.files) {
+    const file = req.files?.[def.field]?.[0];
+    if (!file) {
+      if (def.required) throw new ApiError(400, `Image is required (multipart field "${def.field}")`, "IMAGE_REQUIRED");
+      continue;
+    }
+    const type = detectImageType(file.path);
+    if (!type || !def.formats.includes(type)) {
+      throw new ApiError(415, `"${def.field}": unsupported image format. Allowed: ${def.formats.join(", ")}`);
+    }
+    out.push({ field: def.upstream, path: file.path, filename: file.originalname, mimetype: file.mimetype });
+  }
+  return out;
+}
+
+/** Runs one feature: validate -> call AILab -> wait for the async task -> { success, image }. */
+export const generate = (feature) => async (req, res) => {
+  const startedAt = Date.now();
+  try {
+    const files = collectFiles(feature, req);
+    const fields = feature.options(req.body || {});
+
+    const created = await postForm(feature.providerPath, files, fields);
+
+    let image;
+    let taskId;
+    if (created.task_id) {
+      taskId = created.task_id;
+      console.log(`[ailab] ${feature.id} task ${taskId}`);
+      image = extractImageUrl(await pollTask(taskId));
+    } else if (created.data) {
+      image = extractImageUrl(created.data); // provider answered synchronously
+    } else {
+      throw new ApiError(502, created.error_msg || "AILab did not return a task_id");
+    }
+
+    console.log(`[ailab] ${feature.id} ok in ${Date.now() - startedAt}ms`);
+    res.json({ success: true, image, ...(taskId ? { task_id: taskId } : {}) });
+  } catch (error) {
+    const status = error.status || 500;
+    console.error(`[ailab] ${feature.id} failed (${status}) in ${Date.now() - startedAt}ms: ${error.message}`);
+    res.status(status).json({
+      success: false,
+      error: status === 500 ? "Internal server error" : error.message,
+      ...(error.code ? { code: error.code } : {}),
+    });
+  } finally {
+    removeUploads(req);
+  }
+};
