@@ -5,6 +5,7 @@ import { spendTokens } from "../middlewares/spendTokens.js";
 import { mockAi, mockAiFree } from "../middlewares/mockAi.js";
 import { generate } from "../controllers/generate.controller.js";
 import * as catalog from "../controllers/catalog.controller.js";
+import * as mytrend from "../controllers/mytrend.controller.js";
 import { registerDevice } from "../controllers/device.controller.js";
 
 const router = Router();
@@ -18,6 +19,11 @@ router.get("/images/:id", catalog.getImage);
 // Tokens
 router.post("/register-device", registerDevice);
 router.post("/check-free-limit", registerDevice); // alias, same as the hair API
+
+// MyTrend partner API (kissing videos): the partner key stays on the server.
+router.get("/mytrend/templates", mytrend.listTemplates);
+router.post("/mytrend/generate", mytrend.upload, mytrend.generate);
+router.get("/mytrend/generate/:taskId", mytrend.status);
 
 // Generation: one POST route per AILab feature (multipart/form-data).
 // upload -> mockAiFree -> spendTokens -> mockAi -> AILab

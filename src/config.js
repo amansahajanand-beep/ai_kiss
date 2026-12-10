@@ -28,6 +28,11 @@ export const config = {
     get pollMs() { return int(process.env.AILAB_POLL_MS, 5000) || 5000; },
     get maxWaitMs() { return int(process.env.AILAB_MAX_WAIT_MS, 5 * 60 * 1000); },
   },
+  mytrend: {
+    get baseUrl() { return (process.env.MYTREND_API_URL || "").replace(/\/+$/, ""); },
+    get partnerKey() { return process.env.MYTREND_PARTNER_KEY || ""; },
+    get category() { return process.env.MYTREND_CATEGORY || "romance_kissing"; },
+  },
   get mockAi() { return flag("MOCK_AI"); },
   get mockAiFree() { return flag("MOCK_AI_FREE"); },
   get mockAiImage() { return process.env.MOCK_AI_IMAGE || "/templates/mockup.png"; },
