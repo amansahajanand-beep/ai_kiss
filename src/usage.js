@@ -67,3 +67,13 @@ export async function spendTokens(deviceId, cost) {
 
 export const refundTokens = (deviceId, cost) =>
   Usage.updateOne({ device_id: deviceId }, { $inc: { tokens: cost } });
+
+/** Adds tokens and returns the new balance (device must be registered). */
+export async function creditTokens(deviceId, amount) {
+  const doc = await Usage.findOneAndUpdate(
+    { device_id: deviceId },
+    { $inc: { tokens: amount }, $set: { last_used_at: new Date() } },
+    { returnDocument: "after", lean: true }
+  );
+  return doc.tokens;
+}

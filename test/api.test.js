@@ -1,6 +1,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
+import crypto from "node:crypto";
 import mongoose from "mongoose";
 import request from "supertest";
 import { MongoMemoryServer } from "mongodb-memory-server";
@@ -8,6 +9,7 @@ import { MongoMemoryServer } from "mongodb-memory-server";
 // PNG signature + padding: passes the magic-byte check.
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64)]);
 
+const ec = crypto.generateKeyPairSync("ec", { namedCurve: "P-256" }); // plays "Google" for AdMob SSV
 let fake, fakeUrl, mongod, app;
 const received = []; // what the fake AILab got: { path, apiKey, fields, files }
 let failNext = false;
@@ -34,6 +36,9 @@ before(async () => {
     req.on("data", (c) => chunks.push(c));
     req.on("end", () => {
       res.setHeader("content-type", "application/json");
+      if (req.url === "/admob-keys.json") {
+        return res.end(JSON.stringify({ keys: [{ keyId: 1, pem: ec.publicKey.export({ type: "spki", format: "pem" }) }] }));
+      }
       if (req.url.startsWith("/api/common/query-async-task-result")) {
         return res.end(JSON.stringify({ error_code: 0, task_status: 2, data: { image: "https://cdn.ailab/result.png" } }));
       }
@@ -60,6 +65,9 @@ before(async () => {
     WELCOME_TOKENS: "25",
     CDN_BASE_URL: "https://cdn.example.com",
     MOCK_AI: "false",
+    ADMOB_KEYS_URL: `${fakeUrl}/admob-keys.json`,
+    REWARD_DAILY_LIMIT: "5",
+    REWARD_MODE: "admob_ssv",
   });
   const { connectDB } = await import("../src/db.js");
   await connectDB();
@@ -233,5 +241,82 @@ test("MOCK_AI_FREE answers with the mockup and charges nothing", async () => {
   } finally {
     Object.assign(process.env, { MOCK_AI: "false" });
     delete process.env.MOCK_AI_FREE;
+  }
+});
+
+// ---- rewarded ads ----
+
+const ssvUrl = (deviceId, transactionId, { sign = true } = {}) => {
+  const q = new URLSearchParams({
+    ad_network: "5450213213286189855", ad_unit: "1234", reward_amount: "1", reward_item: "coin",
+    timestamp: String(Date.now()), transaction_id: transactionId, user_id: deviceId,
+  }).toString();
+  const sig = crypto.sign("sha256", Buffer.from(q), ec.privateKey).toString("base64url");
+  return `/api/rewards/admob-ssv?${q}&signature=${sign ? sig : "AAAA"}&key_id=1`;
+};
+
+test("rewards: status for a new device", async () => {
+  const d = dev("rw");
+  const res = await request(app).get(`/api/rewards/status?device_id=${d}`).expect(200);
+  assert.deepEqual(
+    { t: res.body.tokens, r: res.body.reward_tokens, l: res.body.daily_limit, w: res.body.watched_today, rem: res.body.remaining },
+    { t: 25, r: 10, l: 5, w: 0, rem: 5 }
+  );
+  await request(app).get("/api/rewards/status").expect(400);
+});
+
+test("rewards: signed callback pays 10, a replay is not paid twice", async () => {
+  const d = dev("rw");
+  const a = await request(app).get(ssvUrl(d, "tx-1")).expect(200);
+  assert.equal(a.body.granted, true);
+  assert.equal(a.body.tokens, 35);
+  assert.equal(a.body.remaining, 4);
+  const replay = await request(app).get(ssvUrl(d, "tx-1")).expect(200);
+  assert.equal(replay.body.granted, false);
+  assert.equal(replay.body.reason, "DUPLICATE");
+  assert.equal(replay.body.tokens, 35);
+  assert.equal(replay.body.watched_today, 1);
+});
+
+test("rewards: max 5 ads a day, the 6th is not paid", async () => {
+  const d = dev("rw");
+  await Promise.all([1, 2, 3, 4, 5, 6, 7].map((i) => request(app).get(ssvUrl(d, `lim-${d}-${i}`)).expect(200))); // concurrent
+  const st = await request(app).get(`/api/rewards/status?device_id=${d}`).expect(200);
+  assert.equal(st.body.watched_today, 5);
+  assert.equal(st.body.remaining, 0);
+  assert.equal(st.body.tokens, 25 + 50); // exactly 5 x 10
+  const late = await request(app).get(ssvUrl(d, `lim-${d}-late`)).expect(200);
+  assert.equal(late.body.granted, false);
+  assert.equal(late.body.reason, "LIMIT");
+  assert.equal(late.body.tokens, 75);
+});
+
+test("rewards: forged / unsigned callbacks are refused", async () => {
+  const d = dev("rw");
+  await request(app).get(ssvUrl(d, "forged", { sign: false })).expect(403);
+  await request(app).get(`/api/rewards/admob-ssv?user_id=${d}&transaction_id=x`).expect(403);
+  const tampered = ssvUrl(d, "tamper").replace(`user_id=${d}`, "user_id=someone-else");
+  await request(app).get(tampered).expect(403);
+  const st = await request(app).get(`/api/rewards/status?device_id=${d}`).expect(200);
+  assert.equal(st.body.tokens, 25);
+});
+
+test("rewards: client claim works only in REWARD_MODE=client, max 5 a day", async () => {
+  const d = dev("rw");
+  await request(app).post("/api/rewards/claim").send({ device_id: d }).expect(403);
+  process.env.REWARD_MODE = "client";
+  const first = await request(app).post("/api/rewards/claim").send({ device_id: d }).expect(200);
+  assert.equal(first.body.tokens, 35); // +10
+  assert.equal(first.body.remaining, 4);
+  await request(app).post("/api/rewards/claim").send({}).expect(400);
+  try {
+    for (let i = 0; i < 4; i++) await request(app).post("/api/rewards/claim").send({ device_id: d }).expect(200);
+    const sixth = await request(app).post("/api/rewards/claim").send({ device_id: d }).expect(429);
+    assert.equal(sixth.body.code, "DAILY_REWARD_LIMIT");
+    assert.equal(sixth.body.tokens, 75);
+    const st = await request(app).get(`/api/rewards/status?device_id=${d}`).expect(200);
+    assert.equal(st.body.remaining, 0);
+  } finally {
+    process.env.REWARD_MODE = "admob_ssv";
   }
 });

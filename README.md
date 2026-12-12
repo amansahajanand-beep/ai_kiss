@@ -76,3 +76,15 @@ src/middlewares/      upload (multer, disk), spendTokens, mockAi
 src/models/Usage.js   device token balance
 test/                 node:test + supertest
 ```
+
+## Rewarded video ads (10 tokens per ad, 5 ads per day)
+Config: `REWARD_TOKENS=10`, `REWARD_DAILY_LIMIT=5`, `REWARD_TZ=UTC` (a "day" ends at midnight in this time zone), `REWARD_MODE=client`.
+
+Flow (default, `REWARD_MODE=client`):
+1. App calls `GET /api/rewards/status?device_id=X` -> `{tokens, reward_tokens:10, daily_limit:5, watched_today, remaining, resets_in_seconds}`. Show the "Watch ad" button only while `remaining > 0`.
+2. The user watches the ad in the app.
+3. The app calls `POST /api/rewards/claim {"device_id":"X"}`. The server adds 10 tokens and uses one of the 5 daily claims -> `{success, granted:true, tokens, remaining, watched_today, ...}`.
+4. After the 5th claim of the day: HTTP 429 `{"success":false,"code":"DAILY_REWARD_LIMIT","tokens":N,"remaining":0}`. The counter resets at midnight (`REWARD_TZ`).
+
+The limit is enforced atomically on the server (parallel or repeated calls cannot exceed 5 a day) and the amount (10) is decided by the server, not the app.
+In this mode the server trusts the app to call `/claim` only after a finished ad: a modified app could claim its 5 a day without watching. That is bounded (50 tokens per device per day, per `device_id`). For real verification set `REWARD_MODE=admob_ssv`: tokens are then credited only by Google's signed callback `GET /api/rewards/admob-ssv` (set as the ad unit's server-side verification URL, with `ServerSideVerificationOptions.userId = device_id`), and `/claim` returns 403. Optional `ADMOB_AD_UNIT_IDS` restricts which ad units count.

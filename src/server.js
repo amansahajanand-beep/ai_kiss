@@ -9,6 +9,8 @@ if (!config.mockAi && !config.ailab.apiKey) {
   console.warn("AILAB_API_KEY is not set: generation requests will fail (or set MOCK_AI=true).");
 }
 
+if (config.reward.mode === "client") console.warn("REWARD_MODE=client: the app is trusted to call /rewards/claim only after a finished ad (the daily limit is still enforced server-side).");
+
 const server = app.listen(config.port, () => {
   console.log(`ai-effects-backend listening on :${config.port}${config.mockAi ? " (MOCK_AI)" : ""}`);
 });

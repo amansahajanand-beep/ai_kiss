@@ -33,6 +33,19 @@ export const config = {
     get partnerKey() { return process.env.MYTREND_PARTNER_KEY || ""; },
     get category() { return process.env.MYTREND_CATEGORY || "romance_kissing"; },
   },
+  reward: {
+    get tokens() { return int(process.env.REWARD_TOKENS, 10); },
+    get dailyLimit() { return int(process.env.REWARD_DAILY_LIMIT, 5); },
+    get timeZone() { return process.env.REWARD_TZ || "UTC"; }, // when "a day" starts/ends
+    // client (default): the app calls POST /rewards/claim after the ad; the server trusts it and enforces the daily limit.
+    // admob_ssv: tokens are only credited by Google's signed callback (cannot be faked by the app).
+    get mode() { return (process.env.REWARD_MODE || "client").toLowerCase(); },
+  },
+  admob: {
+    get keysUrl() { return process.env.ADMOB_KEYS_URL || "https://www.gstatic.com/admob/reward/verifier-keys.json"; },
+    // Optional allow-list of your rewarded ad unit ids (comma separated). Empty = accept any.
+    get adUnitIds() { return (process.env.ADMOB_AD_UNIT_IDS || "").split(",").map((v) => v.trim()).filter(Boolean); },
+  },
   get mockAi() { return flag("MOCK_AI"); },
   get mockAiFree() { return flag("MOCK_AI_FREE"); },
   get mockAiImage() { return process.env.MOCK_AI_IMAGE || "/templates/mockup.png"; },

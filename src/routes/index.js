@@ -6,6 +6,7 @@ import { mockAi, mockAiFree } from "../middlewares/mockAi.js";
 import { generate } from "../controllers/generate.controller.js";
 import * as catalog from "../controllers/catalog.controller.js";
 import * as mytrend from "../controllers/mytrend.controller.js";
+import * as rewards from "../controllers/rewards.controller.js";
 import { registerDevice } from "../controllers/device.controller.js";
 
 const router = Router();
@@ -19,6 +20,11 @@ router.get("/images/:id", catalog.getImage);
 // Tokens
 router.post("/register-device", registerDevice);
 router.post("/check-free-limit", registerDevice); // alias, same as the hair API
+
+// Rewarded video ads: 10 tokens per ad, 5 ads per device per day (see src/rewards.js)
+router.get("/rewards/status", rewards.getStatus);
+router.get("/rewards/admob-ssv", rewards.admobSsv); // called by Google, signature verified
+router.post("/rewards/claim", rewards.clientClaim); // REWARD_MODE=client (default)
 
 // MyTrend partner API (kissing videos): the partner key stays on the server.
 router.get("/mytrend/templates", mytrend.listTemplates);
