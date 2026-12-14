@@ -3,8 +3,9 @@ import multer from "multer";
 import { config } from "../config.js";
 import { ApiError } from "../errors.js";
 
+const cache = new Map();
 /** Multer for one feature: only its declared file fields are accepted, stored on disk. */
-export function uploadFor(feature) {
+function build(feature) {
   fs.mkdirSync(config.uploadsDir, { recursive: true });
   const maxMB = Math.max(...feature.files.map((f) => f.maxMB));
 
@@ -28,3 +29,9 @@ export function removeUploads(req) {
     for (const file of list) fs.unlink(file.path, () => {});
   }
 }
+
+/** Uses the multer config of req.feature (set by loadTemplate), built once per feature. */
+export const uploadForRequest = (req, res, next) => {
+  if (!cache.has(req.feature.id)) cache.set(req.feature.id, build(req.feature));
+  return cache.get(req.feature.id)(req, res, next);
+};

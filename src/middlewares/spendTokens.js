@@ -1,21 +1,15 @@
-import { catalog } from "../catalog.js";
+import { config } from "../config.js";
 import { tokensEnabled } from "../db.js";
 import * as usage from "../usage.js";
-
-const priceOf = (feature) => {
-  const n = parseInt(process.env[feature.tokenEnv], 10);
-  if (Number.isInteger(n) && n >= 0) return n;
-  return catalog().templates.find((t) => t.id === feature.id)?.cost_coins ?? 1;
-};
 
 /**
  * Charges tokens for one generation, keyed by body.device_id (place it AFTER the multer upload so
  * multipart fields are parsed). The charge is atomic; if the generation fails (HTTP >= 400 or
  * {success:false}) the tokens are refunded. A new device_id is registered first (welcome tokens).
  */
-export const spendTokens = (feature) => async (req, res, next) => {
+export const spendTokens = async (req, res, next) => {
   try {
-    const cost = priceOf(feature);
+    const cost = req.tokenCost ?? config.pricing.imageTokens; // video routes set req.tokenCost
     if (cost === 0 || !tokensEnabled()) return next();
 
     const raw = req.body?.device_id;
@@ -61,3 +55,6 @@ export const spendTokens = (feature) => async (req, res, next) => {
     return res.status(500).json({ success: false, error: "Internal server error" });
   }
 };
+
+/** Marks the request with a fixed price (used by the video route). */
+export const priceAs = (tokens) => (req, res, next) => { req.tokenCost = tokens(); next(); };

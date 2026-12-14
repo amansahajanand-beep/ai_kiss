@@ -6,17 +6,32 @@ Node.js + Express 5 + MongoDB (tokens only). Same conventions as `../backend` (E
 
 `ai_body_beauty` - **AI Body & Beauty** (defined in `data/ai_body_beauty_templates.json`, same format as `../New Json/*.json`; read at startup, nothing to seed).
 
-| template id | name | route | AILab endpoint | files | extra fields | coins |
-|---|---|---|---|---|---|---|
-| `butt_enhancement` | AI Butt Enhancement | `POST /api/butt-enhancement` | `/api/portrait/editing/ai-butt-enhancement` | `image` (<=5 MB) | - | 10 |
-| `try_on_clothes_pro` | Try on Clothes Pro | `POST /api/try-on-clothes-pro` | `/api/portrait/editing/try-on-clothes-pro` | `person_image`, `top_garment`, `bottom_garment`? (<=5 MB each) | `resolution` (-1/1024/1280), `restore_face` | 20 |
-| `breast_expansion` | AI Breast Expansion | `POST /api/breast-expansion` | `/api/portrait/editing/ai-big-tits` | `image` (<=3 MB) | - | 10 |
-| `lip_bite_expressions` | AI Lip Bite Expressions | `POST /api/lip-bite-expressions` | `/api/portrait/effects/ai-lip-bite-expressions` | `image` (<=10 MB, jpeg/png/webp) | `grid_count` (1/4/6/9), `aspect_ratio` (auto,1:1,3:4,4:3,9:16,16:9) | 15 |
-| `red_lip_gloss` | AI Red Lip Gloss | `POST /api/red-lip-gloss` | `/api/portrait/effects/ai-red-lip-gloss` | `image` (<=5 MB) | - | 10 |
-| `waist_slimming` | AI Waist Slimming | `POST /api/waist-slimming` | `/api/portrait/editing/ai-waist-slimming` | `image` (<=5 MB) | - | 10 |
-| `ai_photography_prime` | AI Photography | `POST /api/ai-photography-prime` | `/api/image/effects/ai-photography-prime` | `image` x1-2 (<=5 MB, jpeg/png) | `style_title` (<=500 chars), `style_desc` (<=1000 chars), both required, English | 15 |
+| template id | name | route | AILab endpoint | files | extra fields |
+|---|---|---|---|---|---|
+| `butt_enhancement` | AI Butt Enhancement | `POST /api/butt-enhancement` | `/api/portrait/editing/ai-butt-enhancement` | `image` (<=5 MB) | - |
+| `try_on_clothes_pro` | Try on Clothes Pro | `POST /api/try-on-clothes-pro` | `/api/portrait/editing/try-on-clothes-pro` | `person_image`, `top_garment`, `bottom_garment`? (<=5 MB each) | `resolution` (-1/1024/1280), `restore_face` |
+| `breast_expansion` | AI Breast Expansion | `POST /api/breast-expansion` | `/api/portrait/editing/ai-big-tits` | `image` (<=3 MB) | - |
+| `lip_bite_expressions` | AI Lip Bite Expressions | `POST /api/lip-bite-expressions` | `/api/portrait/effects/ai-lip-bite-expressions` | `image` (<=10 MB, jpeg/png/webp) | `grid_count` (1/4/6/9), `aspect_ratio` (auto,1:1,3:4,4:3,9:16,16:9) |
+| `red_lip_gloss` | AI Red Lip Gloss | `POST /api/red-lip-gloss` | `/api/portrait/effects/ai-red-lip-gloss` | `image` (<=5 MB) | - |
+| `waist_slimming` | AI Waist Slimming | `POST /api/waist-slimming` | `/api/portrait/editing/ai-waist-slimming` | `image` (<=5 MB) | - |
+| `ai_photography_prime` | AI Photography | `POST /api/ai-photography-prime` | `/api/image/effects/ai-photography-prime` | `image` x1-2 (<=5 MB, jpeg/png) | `style_title` (<=500 chars), `style_desc` (<=1000 chars), both required, English |
 
 All AILab endpoints here are asynchronous: the backend submits, polls `/api/common/query-async-task-result` (every `AILAB_POLL_MS`, up to `AILAB_MAX_WAIT_MS`) and answers once, so the app makes one request and gets the result URL.
+
+## Pricing
+Tokens per generation, refunded automatically when it fails: **image 30** (every AILab template, `IMAGE_TOKEN_COST`) and **video 60** (`POST /api/mytrend/generate`, `VIDEO_TOKEN_COST`). One price per type, not per template. The video charge is refunded if the generation cannot be started; if MyTrend accepts the job and it fails later while the app is polling, the tokens are not refunded automatically. A new device gets `WELCOME_TOKENS` (default 50, i.e. one image); rewarded ads give 10 tokens each.
+
+## Admin panel (categories, templates, prompts)
+`http://localhost:3002/admin`, log in with `ADMIN_PASSWORD` (`.env`, needs MongoDB). You can:
+- create / edit / hide / delete **categories**;
+- create / edit / hide / delete **templates**: name, tagline, category, the **AILab API** it uses, coins, sort order, and the **prompt / preset values**;
+- upload the template's **preview image**: it is stored in **DigitalOcean Spaces** (`DO_SPACES_*` in `.env`; public-read, a new file name on every upload, the old file is deleted). Without `DO_SPACES_*` it is saved in `public/templates` (development only).
+
+**Prompt option per API**: the form shows only what the chosen AILab API accepts. Today that is *AI Photography (prompt)* -> `style_title` (<=500) and `style_desc` (<=1000), both English; the other APIs have no prompt (some have select options, e.g. Lip Bite `grid_count`). A value you fill in is **locked** for that template and used on every generation; a value you leave empty is asked from the user in the app (the template's `fields` lists what the app still has to send).
+Examples: template "Retro Portrait" = AI Photography with the prompt filled in; template "Custom Style" = AI Photography with the prompt empty.
+
+Changes are live immediately. On the first start with an empty database the catalog is seeded from `data/ai_body_beauty_templates.json`; after that the database is the source of truth. Without MongoDB the JSON is served read-only and the panel is off. Prices are global (see Pricing); the old `TOKEN_COST_*` variables and the per-template coins field are gone.
+App routes: `POST /api/templates/:id/generate` works for every template (each template's `endpoint` points to it); the older `/api/<feature>` routes still work and use the template whose id equals the feature id.
 
 ## Run
 ```bash
@@ -62,11 +77,11 @@ Success: `{"success":true,"image":"https://...png","task_id":"...","tokens":40}`
 | 422 | AILab rejected the photo (e.g. no person detected) - message passed through |
 | 429 / 502 / 504 | AILab rate limit / upstream failure or bad key / timeout |
 
-Tokens are charged before the call and refunded automatically on any failure. The price is the template's `cost_coins`, overridable per feature with `TOKEN_COST_*` (0 = free). Without `MONGODB_URI` no charging happens and a warning is logged.
+Tokens are charged before the call and refunded automatically on any failure. The price is 30 per image and 60 per video (`IMAGE_TOKEN_COST` / `VIDEO_TOKEN_COST`; 0 = free). Without `MONGODB_URI` no charging happens and a warning is logged.
 
-## Adding another AILab feature
-1. Add an entry to `src/ailab/features.js` (route, AILab path, files, options).
-2. Add the template to `data/ai_body_beauty_templates.json` (or a new category in that file). The server refuses to boot if the two disagree.
+## Adding things
+- **New category / template**: `/admin`.
+- **New AILab API**: add an entry to `src/ailab/features.js` (id, name, description, `params` for the prompt/options the admin may preset, route, AILab path, files, `options`), restart, then create templates for it in `/admin`.
 
 ## Layout
 ```

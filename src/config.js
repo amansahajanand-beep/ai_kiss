@@ -22,6 +22,11 @@ export const config = {
   },
   get uploadsDir() { return path.resolve(ROOT, process.env.UPLOADS_DIR || "uploads"); },
   get publicDir() { return path.resolve(ROOT, "public"); },
+  // Tokens charged per generation (refunded when it fails). One price per type, not per template.
+  pricing: {
+    get imageTokens() { return int(process.env.IMAGE_TOKEN_COST, 30); },
+    get videoTokens() { return int(process.env.VIDEO_TOKEN_COST, 60); },
+  },
   ailab: {
     get apiKey() { return process.env.AILAB_API_KEY || ""; },
     get baseUrl() { return process.env.AILAB_BASE_URL || "https://www.ailabapi.com"; },
@@ -45,6 +50,23 @@ export const config = {
     get keysUrl() { return process.env.ADMOB_KEYS_URL || "https://www.gstatic.com/admob/reward/verifier-keys.json"; },
     // Optional allow-list of your rewarded ad unit ids (comma separated). Empty = accept any.
     get adUnitIds() { return (process.env.ADMOB_AD_UNIT_IDS || "").split(",").map((v) => v.trim()).filter(Boolean); },
+  },
+  admin: {
+    get password() { return process.env.ADMIN_PASSWORD || ""; },
+    get secret() { return process.env.ADMIN_SECRET || process.env.ADMIN_PASSWORD || ""; },
+  },
+  // DigitalOcean Spaces (S3 compatible) for template preview images. Without a key the images are
+  // saved under public/templates on this server instead (fine for development, lost on redeploys).
+  spaces: {
+    get key() { return process.env.DO_SPACES_KEY || ""; },
+    get secret() { return process.env.DO_SPACES_SECRET || ""; },
+    get endpoint() { return (process.env.DO_SPACES_ENDPOINT || "").replace(/\/+$/, ""); }, // https://blr1.digitaloceanspaces.com
+    get region() { return process.env.DO_SPACES_REGION || "us-east-1"; },
+    get bucket() { return process.env.DO_SPACES_BUCKET || ""; },
+    get prefix() { return (process.env.DO_SPACES_PREFIX || "templates").replace(/^\/+|\/+$/g, ""); },
+    get publicUrl() { return (process.env.DO_SPACES_PUBLIC_URL || "").replace(/\/+$/, ""); }, // CDN url, optional
+    get pathStyle() { return flag("DO_SPACES_PATH_STYLE"); }, // only for tests / non-DO S3 servers
+    get enabled() { return Boolean(this.key && this.secret && this.endpoint && this.bucket); },
   },
   get mockAi() { return flag("MOCK_AI"); },
   get mockAiFree() { return flag("MOCK_AI_FREE"); },

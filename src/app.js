@@ -5,16 +5,14 @@ import compression from "compression";
 import mongoose from "mongoose";
 import { config } from "./config.js";
 import { tokensEnabled } from "./db.js";
-import { catalog } from "./catalog.js";
 import routes from "./routes/index.js";
+import adminRoutes from "./admin/routes.js";
 
 export function createApp() {
-  catalog(); // fail fast when the JSON and the feature list disagree
-
   const app = express();
   app.disable("x-powered-by");
-  app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
-  app.use(cors({ origin: config.corsOrigin === "*" ? true : config.corsOrigin.split(","), methods: ["GET", "POST"] }));
+  app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" }, contentSecurityPolicy: { directives: { ...helmet.contentSecurityPolicy.getDefaultDirectives(), "img-src": ["'self'", "data:", "https:"] } } }));
+  app.use(cors({ origin: config.corsOrigin === "*" ? true : config.corsOrigin.split(","), methods: ["GET", "POST", "PUT", "DELETE"] }));
   app.use(compression());
   app.use(express.json());
   app.use(express.urlencoded({ extended: true }));
@@ -28,6 +26,8 @@ export function createApp() {
   });
 
   app.use("/api", routes);
+  app.use("/admin/api", adminRoutes);
+  app.get("/admin", (req, res) => res.redirect("/admin/index.html"));
 
   app.use((req, res) => {
     res.status(404).json({ success: false, error: { code: "NOT_FOUND", message: "Route not found" } });
@@ -38,7 +38,7 @@ export function createApp() {
     const status = err.status || (err.type === "entity.parse.failed" ? 400 : 500);
     if (status === 500) console.error("Error:", err);
     // Generation routes answer {success:false,error:"..."}, catalog routes {error:{code,message}}.
-    const generation = req.method === "POST";
+    const generation = req.method !== "GET";
     const message = status === 500 ? "Internal server error" : err.message;
     res.status(status).json(
       generation

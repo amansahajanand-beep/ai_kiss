@@ -24,11 +24,14 @@ function collectFiles(feature, req) {
 }
 
 /** Runs one feature: validate -> call AILab -> wait for the async task -> { success, image }. */
-export const generate = (feature) => async (req, res) => {
+export const generate = async (req, res) => {
+  const { feature, template } = req;
   const startedAt = Date.now();
   try {
     const files = collectFiles(feature, req);
-    const fields = feature.options(req.body || {});
+    // Values preset in the admin (e.g. the style prompt) win over what the client sends.
+    const preset = Object.fromEntries(Object.entries(template.options || {}).map(([k, v]) => [k, String(v)]));
+    const fields = feature.options({ ...(req.body || {}), ...preset });
 
     const created = await postForm(feature.providerPath, files, fields);
 
@@ -36,7 +39,7 @@ export const generate = (feature) => async (req, res) => {
     let taskId;
     if (created.task_id) {
       taskId = created.task_id;
-      console.log(`[ailab] ${feature.id} task ${taskId}`);
+      console.log(`[ailab] ${template.id} task ${taskId}`);
       image = extractImageUrl(await pollTask(taskId));
     } else if (created.data) {
       image = extractImageUrl(created.data); // provider answered synchronously
@@ -44,11 +47,11 @@ export const generate = (feature) => async (req, res) => {
       throw new ApiError(502, created.error_msg || "AILab did not return a task_id");
     }
 
-    console.log(`[ailab] ${feature.id} ok in ${Date.now() - startedAt}ms`);
+    console.log(`[ailab] ${template.id} ok in ${Date.now() - startedAt}ms`);
     res.json({ success: true, image, ...(taskId ? { task_id: taskId } : {}) });
   } catch (error) {
     const status = error.status || 500;
-    console.error(`[ailab] ${feature.id} failed (${status}) in ${Date.now() - startedAt}ms: ${error.message}`);
+    console.error(`[ailab] ${template.id} failed (${status}) in ${Date.now() - startedAt}ms: ${error.message}`);
     res.status(status).json({
       success: false,
       error: status === 500 ? "Internal server error" : error.message,

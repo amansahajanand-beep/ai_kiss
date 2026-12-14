@@ -1,37 +1,101 @@
 import fs from "node:fs";
 import { config } from "./config.js";
-import { FEATURES } from "./ailab/features.js";
+import { featureById, numInputs } from "./ailab/features.js";
+import Category from "./models/Category.js";
+import Template from "./models/Template.js";
 
 /**
- * The catalog (categories + templates) is read from the JSON file once at startup;
- * there is nothing to seed, and no database is involved.
+ * Catalog source:
+ *  - MongoDB configured -> categories/templates live in the database and are managed from /admin.
+ *    On first start (empty database) they are seeded from data/ai_body_beauty_templates.json.
+ *  - no MongoDB -> the JSON file is served read-only (the admin panel is off).
  */
-let cache;
+const useDb = () => Boolean(config.mongoUri);
 
-function load() {
+let jsonCache;
+function fromJson() {
+  if (jsonCache) return jsonCache;
   const json = JSON.parse(fs.readFileSync(config.seedFile, "utf8"));
+  const categories = [];
   const templates = [];
-  const categories = (json.categories || []).map((c) => {
-    for (const t of c.templates || []) templates.push({ ...t, category: c.id });
-    return { id: c.id, name: c.name, subTitle: c.subTitle, imageCount: (c.templates || []).length };
+  (json.categories || []).forEach((c, ci) => {
+    categories.push({ id: c.id, name: c.name, subTitle: c.subTitle || "", order: ci, active: true });
+    (c.templates || []).forEach((t, ti) => {
+      if (!featureById(t.feature)) throw new Error(`Template "${t.id}" uses unknown feature "${t.feature}"`);
+      templates.push({ ...t, category: c.id, options: t.options || {}, order: ti, active: true });
+    });
   });
-
-  // The JSON and the code must describe the same features, otherwise fail loudly at boot.
-  const known = new Set(FEATURES.map((f) => f.id));
-  const listed = new Set(templates.map((t) => t.id));
-  for (const id of known) if (!listed.has(id)) throw new Error(`Feature "${id}" is missing from ${config.seedFile}`);
-  for (const id of listed) if (!known.has(id)) throw new Error(`Template "${id}" has no feature implementation`);
-
-  return { categories, templates };
+  return (jsonCache = { categories, templates });
 }
 
-export const catalog = () => (cache ??= load());
+const catOut = (c) => ({ id: c.slug, name: c.name, subTitle: c.subTitle || "", order: c.order ?? 0, active: c.active !== false });
+export const tplOut = (t) => ({
+  id: t.slug, name: t.name, tagline: t.tagline || "", category: t.category, feature: t.feature,
+  options: t.options || {}, preview_url: t.preview_url || "",
+  gender: t.gender || "all", min_people: t.min_people ?? 1, aspect_ratio: t.aspect_ratio || "9:16",
+  order: t.order ?? 0, active: t.active !== false,
+});
 
-/** Only preview_url is rewritten (placeholder host -> CDN_BASE_URL or this server). */
+const byOrder = (a, b) => (a.order - b.order) || String(a.name).localeCompare(b.name);
+
+/** Everything, including inactive ones (admin). */
+export async function allCategories() {
+  if (!useDb()) return fromJson().categories;
+  return (await Category.find().lean()).map(catOut).sort(byOrder);
+}
+export async function allTemplates() {
+  if (!useDb()) return fromJson().templates.map(tplOut);
+  return (await Template.find().lean()).map(tplOut).sort(byOrder);
+}
+
+/** What the app sees: active only. */
+export async function listCategories() {
+  const [cats, tpls] = await Promise.all([allCategories(), allTemplates()]);
+  return cats.filter((c) => c.active).map((c) => ({
+    id: c.id, name: c.name, subTitle: c.subTitle,
+    imageCount: tpls.filter((t) => t.active && t.category === c.id).length,
+  }));
+}
+export async function listTemplates(category) {
+  return (await allTemplates()).filter((t) => t.active && (!category || t.category === category));
+}
+export async function findTemplate(id) {
+  return (await listTemplates()).find((t) => t.id === id) || null;
+}
+
+/** Public shape: no preset options; tells the app where to POST, how many photos and which fields it still sends. */
 export function toDto(template, req) {
-  const { provider_path, ...rest } = template; // internal detail, not for clients
+  const { options, active, order, ...rest } = template; // eslint-disable-line no-unused-vars
+  const feature = featureById(template.feature);
   let preview = rest.preview_url || "";
-  const pathOnly = preview.replace(/^https?:\/\/[^/]+/i, "");
-  const base = config.cdnBase || (req ? `${(req.get("x-forwarded-proto") || req.protocol).split(",")[0]}://${req.get("host")}` : "");
-  return { ...rest, preview_url: pathOnly ? `${base}${pathOnly}` : preview };
+  // Absolute URLs (DigitalOcean Spaces / CDN) are kept. Only the "https://YOUR-CDN/..." placeholder
+  // and plain paths are pointed at CDN_BASE_URL or this server.
+  if (!/^https?:\/\//i.test(preview) || /^https?:\/\/YOUR-CDN\//i.test(preview)) {
+    const pathOnly = preview.replace(/^https?:\/\/[^/]+/i, "");
+    const base = config.cdnBase || (req ? `${(req.get("x-forwarded-proto") || req.protocol).split(",")[0]}://${req.get("host")}` : "");
+    preview = pathOnly ? `${base}${pathOnly}` : preview;
+  }
+  const fields = (feature?.params || []).filter((p) => !(p.name in (options || {}))).map((p) => p.name);
+  return {
+    ...rest,
+    cost_coins: config.pricing.imageTokens, // one image price for every template (IMAGE_TOKEN_COST)
+    preview_url: preview,
+    endpoint: `/api/templates/${template.id}/generate`,
+    num_inputs: feature ? numInputs(feature) : 1,
+    fields, // extra form fields the app must still send (anything preset in the admin is not listed)
+  };
+}
+
+/** First start with an empty database: load the JSON file. Never overwrites existing data. */
+export async function seedCatalog() {
+  if (!useDb()) { fromJson(); return; }
+  if ((await Category.estimatedDocumentCount()) > 0 || (await Template.estimatedDocumentCount()) > 0) return;
+  const { categories, templates } = fromJson();
+  await Category.insertMany(categories.map((c) => ({ slug: c.id, name: c.name, subTitle: c.subTitle, order: c.order })));
+  await Template.insertMany(templates.map((t) => ({
+    slug: t.id, name: t.name, tagline: t.tagline, category: t.category, feature: t.feature, options: t.options,
+    preview_url: t.preview_url, gender: t.gender,
+    min_people: t.min_people, aspect_ratio: t.aspect_ratio, order: t.order,
+  })));
+  console.log(`Catalog seeded from ${config.seedFile}: ${categories.length} categories, ${templates.length} templates`);
 }

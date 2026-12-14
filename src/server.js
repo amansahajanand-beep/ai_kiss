@@ -1,8 +1,10 @@
 import { config } from "./config.js";
 import { connectDB, disconnectDB } from "./db.js";
+import { seedCatalog } from "./catalog.js";
 import { createApp } from "./app.js";
 
 await connectDB();
+await seedCatalog();
 const app = createApp();
 
 if (!config.mockAi && !config.ailab.apiKey) {
@@ -10,6 +12,8 @@ if (!config.mockAi && !config.ailab.apiKey) {
 }
 
 if (config.reward.mode === "client") console.warn("REWARD_MODE=client: the app is trusted to call /rewards/claim only after a finished ad (the daily limit is still enforced server-side).");
+
+if (config.mongoUri && !config.admin.password) console.warn("ADMIN_PASSWORD is not set: the /admin panel is disabled.");
 
 const server = app.listen(config.port, () => {
   console.log(`ai-effects-backend listening on :${config.port}${config.mockAi ? " (MOCK_AI)" : ""}`);
