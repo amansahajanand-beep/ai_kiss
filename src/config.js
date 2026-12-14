@@ -8,6 +8,12 @@ const int = (value, fallback) => {
   const n = parseInt(value, 10);
   return Number.isInteger(n) && n >= 0 ? n : fallback;
 };
+// "", unset or "unlimited" -> null (no limit), otherwise a non-negative integer.
+const optInt = (value) => {
+  if (value === undefined || value === null || String(value).trim() === "" || /^unlimited$/i.test(String(value).trim())) return null;
+  const n = parseInt(value, 10);
+  return Number.isInteger(n) && n >= 0 ? n : null;
+};
 const flag = (name) => /^(1|true|yes|on)$/i.test(process.env[name] || "");
 
 // Read lazily so tests can change process.env between requests.
@@ -51,9 +57,19 @@ export const config = {
     // Optional allow-list of your rewarded ad unit ids (comma separated). Empty = accept any.
     get adUnitIds() { return (process.env.ADMOB_AD_UNIT_IDS || "").split(",").map((v) => v.trim()).filter(Boolean); },
   },
+  // Country / day-wise generation limits (see src/quota). Unset limits mean "unlimited".
+  quota: {
+    get timeZone() { return process.env.QUOTA_TZ || "UTC"; },
+    // Flat daily limit for new users with no rule (admin can override it in the panel) and for existing users.
+    get fallbackLimit() { return optInt(process.env.DEFAULT_DAILY_LIMIT); },
+    get legacyLimit() { return optInt(process.env.LEGACY_DAILY_LIMIT); },
+  },
+  get trustProxy() { return int(process.env.TRUST_PROXY, 1); }, // reverse proxies in front of the app (X-Forwarded-For)
   admin: {
+    get username() { return process.env.ADMIN_USERNAME || ""; },
+    get sessionHours() { return int(process.env.ADMIN_SESSION_HOURS, 12) || 12; },
     get password() { return process.env.ADMIN_PASSWORD || ""; },
-    get secret() { return process.env.ADMIN_SECRET || process.env.ADMIN_PASSWORD || ""; },
+    get secret() { return process.env.ADMIN_SESSION_SECRET || process.env.ADMIN_SECRET || process.env.ADMIN_PASSWORD || ""; },
   },
   // DigitalOcean Spaces (S3 compatible) for template preview images. Without a key the images are
   // saved under public/templates on this server instead (fine for development, lost on redeploys).

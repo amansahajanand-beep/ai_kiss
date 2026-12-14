@@ -94,7 +94,7 @@ export async function seedCatalog() {
   await Category.insertMany(categories.map((c) => ({ slug: c.id, name: c.name, subTitle: c.subTitle, order: c.order })));
   await Template.insertMany(templates.map((t) => ({
     slug: t.id, name: t.name, tagline: t.tagline, category: t.category, feature: t.feature, options: t.options,
-    preview_url: t.preview_url, gender: t.gender,
+    preview_url: (t.preview_url || "").replace(/^https?:\/\/[^/]+/i, ""), gender: t.gender, // placeholder host dropped
     min_people: t.min_people, aspect_ratio: t.aspect_ratio, order: t.order,
   })));
   console.log(`Catalog seeded from ${config.seedFile}: ${categories.length} categories, ${templates.length} templates`);

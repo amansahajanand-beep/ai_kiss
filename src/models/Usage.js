@@ -9,6 +9,10 @@ const usageSchema = new mongoose.Schema(
     last_used_at: Date,
     platform: { type: String, enum: ["android", "ios"] },
     app_version: String,
+    // Quota (country / day-wise limits). Set once, the first time the quota system sees the device.
+    country: { type: String, match: /^[A-Z]{2}$/ },
+    first_seen_date: String, // YYYY-MM-DD in QUOTA_TZ: "day 1" of the onboarding schedule
+    legacy: Boolean, // used the service before the quota system shipped: keeps the flat limit, no schedule
   },
   { timestamps: true }
 );

@@ -18,6 +18,9 @@ Node.js + Express 5 + MongoDB (tokens only). Same conventions as `../backend` (E
 
 All AILab endpoints here are asynchronous: the backend submits, polls `/api/common/query-async-task-result` (every `AILAB_POLL_MS`, up to `AILAB_MAX_WAIT_MS`) and answers once, so the app makes one request and gets the result URL.
 
+## Country / day-wise limits
+Per-country schedules for new users (e.g. US day 1 = 6, day 2 = 4, day 3 = 3) are managed in `/admin` -> *Country limits*; see [docs/country-limits.md](docs/country-limits.md). Over the limit a generation returns HTTP 429 `DAILY_QUOTA_EXCEEDED`.
+
 ## Pricing
 Tokens per generation, refunded automatically when it fails: **image 30** (every AILab template, `IMAGE_TOKEN_COST`) and **video 60** (`POST /api/mytrend/generate`, `VIDEO_TOKEN_COST`). One price per type, not per template. The video charge is refunded if the generation cannot be started; if MyTrend accepts the job and it fails later while the app is polling, the tokens are not refunded automatically. A new device gets `WELCOME_TOKENS` (default 50, i.e. one image); rewarded ads give 10 tokens each.
 

@@ -12,14 +12,15 @@ import { savePreview, deletePreview, storageKind } from "../storage.js";
 import Category from "../models/Category.js";
 import Template from "../models/Template.js";
 import { login, requireAdmin } from "./auth.js";
+import quotaRoutes from "./quota.routes.js";
 
 const router = Router();
 const SLUG = /^[a-z0-9_]{2,40}$/;
 const str = (v) => (typeof v === "string" ? v.trim() : "");
 const bool = (v) => v === true || v === "true";
 
-router.post("/login", rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false }),
-  (req, res) => res.json({ token: login(req.body?.password) }));
+router.post("/login", rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false }),
+  (req, res) => res.json({ token: login(req.body?.password, req.body?.username) }));
 
 router.use(requireAdmin);
 router.use((req, res, next) => {
@@ -28,6 +29,8 @@ router.use((req, res, next) => {
   }
   return next();
 });
+
+router.use(quotaRoutes); // country / day-wise limits, users, overview
 
 router.get("/features", (req, res) => {
   res.json({

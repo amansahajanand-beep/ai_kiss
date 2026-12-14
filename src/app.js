@@ -11,6 +11,7 @@ import adminRoutes from "./admin/routes.js";
 export function createApp() {
   const app = express();
   app.disable("x-powered-by");
+  app.set("trust proxy", config.trustProxy); // req.ip = the real client behind nginx (needs X-Forwarded-For)
   app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" }, contentSecurityPolicy: { directives: { ...helmet.contentSecurityPolicy.getDefaultDirectives(), "img-src": ["'self'", "data:", "https:"] } } }));
   app.use(cors({ origin: config.corsOrigin === "*" ? true : config.corsOrigin.split(","), methods: ["GET", "POST", "PUT", "DELETE"] }));
   app.use(compression());
@@ -18,7 +19,11 @@ export function createApp() {
   app.use(express.urlencoded({ extended: true }));
 
   // Preview images: public/templates/<file> (served here unless CDN_BASE_URL points elsewhere).
-  app.use(express.static(config.publicDir, { maxAge: "1h" }));
+  // The admin page is never cached, so a deploy shows up immediately.
+  app.use(express.static(config.publicDir, {
+    maxAge: "1h",
+    setHeaders: (res, file) => { if (/[\\/]admin[\\/]/.test(file)) res.setHeader("Cache-Control", "no-cache"); },
+  }));
 
   app.get("/health", (req, res) => {
     const ok = !tokensEnabled() || mongoose.connection.readyState === 1;

@@ -1,10 +1,12 @@
 import { config } from "./config.js";
 import { connectDB, disconnectDB } from "./db.js";
+import { initQuota } from "./quota/service.js";
 import { seedCatalog } from "./catalog.js";
 import { createApp } from "./app.js";
 
 await connectDB();
 await seedCatalog();
+if (config.mongoUri) await initQuota();
 const app = createApp();
 
 if (!config.mockAi && !config.ailab.apiKey) {
