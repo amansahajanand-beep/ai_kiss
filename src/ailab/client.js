@@ -110,7 +110,7 @@ export async function pollTask(taskId) {
 
 // Result shapes differ per endpoint, so look at the known keys first, then any URL in the result.
 export function extractImageUrl(data) {
-  const url = data?.image_url || data?.image || data?.images?.[0] || data?.result_url || findUrl(data);
+  const url = data?.image_url || data?.image || data?.result_urls?.[0] || data?.images?.[0] || data?.result_url || findUrl(data);
   if (!url || typeof url !== "string") {
     console.error("[ailab] no image url in result, keys:", JSON.stringify(describe(data)));
     throw new ApiError(502, "AILab returned no result image");

@@ -83,10 +83,11 @@ after(async () => {
 
 // ---- catalog ----
 
-test("category lists the 6 features", async () => {
+test("categories list the 7 features", async () => {
   const cats = await request(app).get("/api/categories").expect(200);
   assert.deepEqual(cats.body.data, [
     { id: "ai_body_beauty", name: "AI Body & Beauty", subTitle: "Enhance, reshape and restyle your photos", imageCount: 6 },
+    { id: "ai_photography", name: "AI Photography", subTitle: "Turn your photos into a styled photoshoot", imageCount: 1 },
   ]);
 
   const list = await request(app).get("/api/images?category=ai_body_beauty").expect(200);
@@ -319,4 +320,32 @@ test("rewards: client claim works only in REWARD_MODE=client, max 5 a day", asyn
   } finally {
     process.env.REWARD_MODE = "admob_ssv";
   }
+});
+
+// ---- AI Photography (prime): 1-2 photos + style text ----
+
+test("ai-photography-prime sends both photos and the style text", async () => {
+  received.length = 0;
+  const res = await request(app).post("/api/ai-photography-prime").field("device_id", dev())
+    .field("style_title", "Classic Monochrome Portrait").field("style_desc", "A timeless black-and-white portrait")
+    .attach("image", PNG, "a.png").attach("image", PNG, "b.png").expect(200);
+  assert.equal(res.body.tokens, 25 - 15);
+  assert.equal(received[0].path, "/api/image/effects/ai-photography-prime");
+  assert.deepEqual(received[0].files, ["image", "image"]);
+  assert.equal(received[0].fields.style_title, "Classic Monochrome Portrait");
+  assert.equal(received[0].fields.style_desc, "A timeless black-and-white portrait");
+});
+
+test("ai-photography-prime: one photo ok, style required, max 2 photos, long text truncated", async () => {
+  received.length = 0;
+  await request(app).post("/api/ai-photography-prime").field("device_id", dev())
+    .field("style_title", "x".repeat(600)).field("style_desc", "y")
+    .attach("image", PNG, "a.png").expect(200);
+  assert.equal(received[0].fields.style_title.length, 500);
+
+  const noStyle = await request(app).post("/api/ai-photography-prime").field("device_id", dev())
+    .field("style_title", "only title").attach("image", PNG, "a.png").expect(400);
+  assert.match(noStyle.body.error, /style_desc/);
+  await request(app).post("/api/ai-photography-prime").field("device_id", dev()).field("style_title", "t").field("style_desc", "d")
+    .attach("image", PNG, "a.png").attach("image", PNG, "b.png").attach("image", PNG, "c.png").expect(400);
 });

@@ -10,8 +10,8 @@ export function uploadFor(feature) {
 
   const upload = multer({
     dest: config.uploadsDir,
-    limits: { fileSize: maxMB * 1024 * 1024, files: feature.files.length },
-  }).fields(feature.files.map((f) => ({ name: f.field, maxCount: 1 })));
+    limits: { fileSize: maxMB * 1024 * 1024, files: feature.files.reduce((n, f) => n + (f.maxCount || 1), 0) },
+  }).fields(feature.files.map((f) => ({ name: f.field, maxCount: f.maxCount || 1 })));
 
   return (req, res, next) =>
     upload(req, res, (err) => {

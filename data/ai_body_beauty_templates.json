@@ -85,6 +85,25 @@
           "gender": "all"
         }
       ]
+    },
+    {
+      "id": "ai_photography",
+      "name": "AI Photography",
+      "subTitle": "Turn your photos into a styled photoshoot",
+      "templates": [
+        {
+          "id": "ai_photography_prime",
+          "name": "AI Photography",
+          "preview_url": "https://YOUR-CDN/templates/ai_photography_prime.jpg",
+          "endpoint": "/api/ai-photography-prime",
+          "provider_path": "/api/image/effects/ai-photography-prime",
+          "num_inputs": 2,
+          "min_people": 1,
+          "aspect_ratio": "9:16",
+          "cost_coins": 15,
+          "gender": "all"
+        }
+      ]
     }
   ]
 }

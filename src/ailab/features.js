@@ -25,7 +25,8 @@ const photo = (maxMB, formats = ["jpeg", "png"]) => ({ maxMB, formats });
  *  files   - multipart fields the client sends. `upstream` is the AILab field name.
  *  options - validates the extra form fields and returns what is forwarded to AILab.
  *  tokenEnv - env var overriding the token price (default: the catalog's cost_coins).
- * All six AILab endpoints are asynchronous (task_id + polling); a direct result is handled too.
+ *  maxCount - (files) how many photos the field accepts (default 1).
+ * All AILab endpoints here are asynchronous (task_id + polling); a direct result is handled too.
  */
 export const FEATURES = [
   {
@@ -88,5 +89,22 @@ export const FEATURES = [
     tokenEnv: "TOKEN_COST_WAIST_SLIMMING",
     files: [{ field: "image", upstream: "image", required: true, ...photo(5) }],
     options: () => ({}),
+  },
+  {
+    // AI Photography (prime): 1-2 photos restyled as a photoshoot; the style is free English text.
+    id: "ai_photography_prime",
+    route: "/ai-photography-prime",
+    providerPath: "/api/image/effects/ai-photography-prime",
+    tokenEnv: "TOKEN_COST_AI_PHOTOGRAPHY_PRIME",
+    // AILab: image x1-2, JPEG/JPG/PNG, <= 5 MB, < 4096x4096
+    files: [{ field: "image", upstream: "image", required: true, maxCount: 2, ...photo(5) }],
+    options: (body) => {
+      const need = (name, max) => {
+        const value = text(body[name]);
+        if (!value) throw new ApiError(400, `${name} is required`);
+        return value.slice(0, max); // AILab truncates too; do it here so nothing is silently ignored
+      };
+      return { style_title: need("style_title", 500), style_desc: need("style_desc", 1000) };
+    },
   },
 ];

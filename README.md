@@ -1,8 +1,8 @@
 # AI Effects Backend
 
-Node.js + Express 5 + MongoDB (tokens only). Same conventions as `../backend` (ESM, `{success,image}` responses, device tokens with refund-on-failure, `MOCK_AI` test mode), but for six [AILabTools](https://www.ailabtools.com/docs) features, grouped in one category.
+Node.js + Express 5 + MongoDB (tokens only). Same conventions as `../backend` (ESM, `{success,image}` responses, device tokens with refund-on-failure, `MOCK_AI` test mode), but for seven [AILabTools](https://www.ailabtools.com/docs) features, in two categories.
 
-## Category
+## Categories
 
 `ai_body_beauty` - **AI Body & Beauty** (defined in `data/ai_body_beauty_templates.json`, same format as `../New Json/*.json`; read at startup, nothing to seed).
 
@@ -14,6 +14,7 @@ Node.js + Express 5 + MongoDB (tokens only). Same conventions as `../backend` (E
 | `lip_bite_expressions` | AI Lip Bite Expressions | `POST /api/lip-bite-expressions` | `/api/portrait/effects/ai-lip-bite-expressions` | `image` (<=10 MB, jpeg/png/webp) | `grid_count` (1/4/6/9), `aspect_ratio` (auto,1:1,3:4,4:3,9:16,16:9) | 15 |
 | `red_lip_gloss` | AI Red Lip Gloss | `POST /api/red-lip-gloss` | `/api/portrait/effects/ai-red-lip-gloss` | `image` (<=5 MB) | - | 10 |
 | `waist_slimming` | AI Waist Slimming | `POST /api/waist-slimming` | `/api/portrait/editing/ai-waist-slimming` | `image` (<=5 MB) | - | 10 |
+| `ai_photography_prime` | AI Photography | `POST /api/ai-photography-prime` | `/api/image/effects/ai-photography-prime` | `image` x1-2 (<=5 MB, jpeg/png) | `style_title` (<=500 chars), `style_desc` (<=1000 chars), both required, English | 15 |
 
 All AILab endpoints here are asynchronous: the backend submits, polls `/api/common/query-async-task-result` (every `AILAB_POLL_MS`, up to `AILAB_MAX_WAIT_MS`) and answers once, so the app makes one request and gets the result URL.
 

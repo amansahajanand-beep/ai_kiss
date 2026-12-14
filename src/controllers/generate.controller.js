@@ -6,16 +6,19 @@ import { removeUploads } from "../middlewares/upload.js";
 function collectFiles(feature, req) {
   const out = [];
   for (const def of feature.files) {
-    const file = req.files?.[def.field]?.[0];
-    if (!file) {
+    const list = req.files?.[def.field] || [];
+    if (!list.length) {
       if (def.required) throw new ApiError(400, `Image is required (multipart field "${def.field}")`, "IMAGE_REQUIRED");
       continue;
     }
-    const type = detectImageType(file.path);
-    if (!type || !def.formats.includes(type)) {
-      throw new ApiError(415, `"${def.field}": unsupported image format. Allowed: ${def.formats.join(", ")}`);
+    // A field may accept several files (maxCount); each one is sent under the same upstream field name.
+    for (const file of list) {
+      const type = detectImageType(file.path);
+      if (!type || !def.formats.includes(type)) {
+        throw new ApiError(415, `"${def.field}": unsupported image format. Allowed: ${def.formats.join(", ")}`);
+      }
+      out.push({ field: def.upstream, path: file.path, filename: file.originalname, mimetype: file.mimetype });
     }
-    out.push({ field: def.upstream, path: file.path, filename: file.originalname, mimetype: file.mimetype });
   }
   return out;
 }
