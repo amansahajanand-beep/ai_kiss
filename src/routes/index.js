@@ -21,7 +21,7 @@ router.get("/images/:id", catalog.getImage);
 router.post("/register-device", registerDevice);
 router.post("/check-free-limit", registerDevice); // alias, same as the hair API
 
-// Rewarded video ads: 10 tokens per ad, 5 ads per device per day (see src/rewards.js)
+// Rewarded video ads: 10 tokens per ad, 25 ads per device per day (see src/rewards.js)
 router.get("/rewards/status", rewards.getStatus);
 router.get("/rewards/admob-ssv", rewards.admobSsv); // called by Google, signature verified
 router.post("/rewards/claim", rewards.clientClaim); // REWARD_MODE=client (default)

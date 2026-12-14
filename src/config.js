@@ -35,7 +35,7 @@ export const config = {
   },
   reward: {
     get tokens() { return int(process.env.REWARD_TOKENS, 10); },
-    get dailyLimit() { return int(process.env.REWARD_DAILY_LIMIT, 5); },
+    get dailyLimit() { return int(process.env.REWARD_DAILY_LIMIT, 25); },
     get timeZone() { return process.env.REWARD_TZ || "UTC"; }, // when "a day" starts/ends
     // client (default): the app calls POST /rewards/claim after the ad; the server trusts it and enforces the daily limit.
     // admob_ssv: tokens are only credited by Google's signed callback (cannot be faked by the app).
