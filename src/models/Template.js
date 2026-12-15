@@ -15,6 +15,7 @@ const schema = new mongoose.Schema(
     aspect_ratio: { type: String, default: "9:16" },
     order: { type: Number, default: 0 },
     active: { type: Boolean, default: true },
+    is_paid: { type: Boolean, default: false }, // paid content: listed under "paid" in GET /api/images
   },
   { timestamps: true, minimize: false }
 );

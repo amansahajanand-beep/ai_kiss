@@ -335,15 +335,16 @@ async function templatesView(root) {
   const feat = (id) => meta.features.find((f) => f.id === id)?.name || id;
   fill(root, 
     meta.storage === "local" && h("div", { class: "banner warn" }, "Preview images are saved on this server (public/templates). Set DO_SPACES_* in .env to store them in DigitalOcean Spaces."),
-    head(`Templates (${meta.templates.length})`, h("button", { class: "primary", onclick: () => { editing = { isNew: true, feature: meta.features[0]?.id, category: meta.categories[0]?.id, options: {}, active: true, gender: "all", aspect_ratio: "9:16", min_people: 1 }; again(); } }, "+ New template")),
+    head(`Templates (${meta.templates.length})`, h("button", { class: "primary", onclick: () => { editing = { isNew: true, feature: meta.features[0]?.id, category: meta.categories[0]?.id, options: {}, active: true, is_paid: false, gender: "all", aspect_ratio: "9:16", min_people: 1 }; again(); } }, "+ New template")),
     meta.templates.length
       ? h("div", { class: "tablewrap" }, h("table", {},
-        h("thead", {}, h("tr", {}, ...["", "Name", "Category", "AILab API", "Preset / prompt", "Active", ""].map((t) => h("th", {}, t)))),
+        h("thead", {}, h("tr", {}, ...["", "Name", "Category", "AILab API", "Preset / prompt", "Paid", "Active", ""].map((t) => h("th", {}, t)))),
         h("tbody", {}, meta.templates.map((t) => h("tr", { class: t.active ? "" : "off" },
           h("td", {}, thumb(t.preview_url)),
           h("td", {}, h("b", {}, t.name), h("div", { class: "hint" }, t.id + (t.tagline ? " · " + t.tagline : ""))),
           h("td", {}, catName(t.category)), h("td", {}, feat(t.feature)),
           h("td", { class: "wrap hint" }, Object.entries(t.options || {}).map(([k, v]) => `${k}=${String(v).slice(0, 40)}`).join(", ") || "-"),
+          h("td", {}, t.is_paid ? h("span", { class: "pill ok" }, "Paid") : h("span", { class: "hint" }, "Unpaid")),
           h("td", {}, h("span", { class: "pill " + (t.active ? "ok" : "off") }, t.active ? "Yes" : "No")),
           h("td", {}, h("button", { class: "sm", onclick: () => { editing = structuredClone(t); again(); } }, "Edit"), " ",
             h("button", { class: "sm danger", onclick: async () => { if (await confirmBox(`Delete “${t.name}”?`, "The template and its preview image are removed.")) guard(() => api("DELETE", "/templates/" + t.id), "Deleted").then(again); } }, "Delete")))))))
@@ -356,8 +357,9 @@ function templateForm(again) {
   const input = (name, label, props = {}) => (f[name] = h("input", { value: t[name] ?? "", ...props })) && h("label", { class: "f" }, label, f[name]);
   f.category = h("select", {}, meta.categories.map((c) => h("option", { value: c.id, selected: c.id === t.category }, c.name)));
   const active = h("input", { type: "checkbox", checked: t.active !== false });
+  const paid = h("input", { type: "checkbox", checked: t.is_paid === true });
   f.feature = h("select", {
-    onchange: () => { for (const k of Object.keys(f)) if (k !== "feature") t[k] = f[k].value; t.active = active.checked; t.feature = f.feature.value; t.options = {}; again(); },
+    onchange: () => { for (const k of Object.keys(f)) if (k !== "feature") t[k] = f[k].value; t.active = active.checked; t.is_paid = paid.checked; t.feature = f.feature.value; t.options = {}; again(); },
   }, meta.features.map((x) => h("option", { value: x.id, selected: x.id === t.feature }, x.name)));
   const feature = meta.features.find((x) => x.id === t.feature) || meta.features[0];
 
@@ -375,7 +377,7 @@ function templateForm(again) {
   const save = async () => {
     const body = {
       id: f.id?.value, name: f.name.value, tagline: f.tagline.value, category: f.category.value, feature: f.feature.value,
-      gender: f.gender.value, aspect_ratio: f.aspect_ratio.value, min_people: f.min_people.value, order: f.order.value, active: active.checked,
+      gender: f.gender.value, aspect_ratio: f.aspect_ratio.value, min_people: f.min_people.value, order: f.order.value, active: active.checked, is_paid: paid.checked,
       options: Object.fromEntries(Object.entries(preset).map(([k, el]) => [k, el.value])),
     };
     const id = t.isNew ? body.id : t.id;
@@ -399,6 +401,7 @@ function templateForm(again) {
       input("order", "Sort order", { type: "number" }), input("gender", "Gender"), input("aspect_ratio", "Aspect ratio"), input("min_people", "Min people", { type: "number" }),
       h("label", { class: "f" }, `Preview image (JPEG/PNG/WebP, max 3 MB) → ${meta.storage === "spaces" ? "DigitalOcean Spaces" : "this server"}`, file, t.preview_url && thumb(t.preview_url, "prev")),
       h("label", { class: "chk" }, active, "Active (visible in the app)"),
+      h("label", { class: "chk" }, paid, "Paid (listed under “paid” in the app)"),
       h("div", { class: "row", style: "grid-column:1/-1" }, h("button", { class: "primary", onclick: save }, "Save"), h("button", { onclick: () => { editing = null; again(); } }, "Cancel")))),
   ];
 }
