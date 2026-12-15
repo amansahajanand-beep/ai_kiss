@@ -116,6 +116,7 @@ async function templateBody(b, partial, current) {
   if (b.options !== undefined || b.feature !== undefined || !partial) out.options = checkOptions(feature, b.options);
   for (const k of ["order", "min_people"]) if (b[k] !== undefined && b[k] !== "") out[k] = Number(b[k]) || 0;
   if (b.active !== undefined) out.active = bool(b.active);
+  if (b.is_paid !== undefined) out.is_paid = bool(b.is_paid);
   return out;
 }
 

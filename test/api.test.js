@@ -392,6 +392,32 @@ test("admin needs a login", async () => {
   await request(app).get("/admin/index.html").expect(200);
 });
 
+test("images: data is unchanged, paid / unpaid split the same page by is_paid", async () => {
+  const auth = await adminLogin();
+  const list = await request(app).get("/api/images?category=ai_body_beauty").expect(200);
+  assert.equal(list.body.data.length, 6); // older apps keep reading data
+  assert.ok(list.body.data.every((t) => t.is_paid === false)); // everything starts unpaid
+  assert.deepEqual(list.body.paid, []);
+  assert.deepEqual(list.body.unpaid, list.body.data);
+
+  await request(app).put("/admin/api/templates/red_lip_gloss").set(auth).send({ is_paid: true }).expect(200);
+  try {
+    const after = await request(app).get("/api/images?category=ai_body_beauty").expect(200);
+    assert.equal(after.body.data.length, 6);
+    assert.deepEqual(after.body.paid.map((t) => t.id), ["red_lip_gloss"]);
+    assert.equal(after.body.unpaid.length, 5);
+    assert.ok(!after.body.unpaid.some((t) => t.id === "red_lip_gloss"));
+    const one = await request(app).get("/api/images/red_lip_gloss").expect(200);
+    assert.equal(one.body.data.is_paid, true);
+
+    // the split follows the page: limit=2 -> 2 items in data, split across paid + unpaid
+    const page = await request(app).get("/api/images?category=ai_body_beauty&limit=2").expect(200);
+    assert.equal(page.body.paid.length + page.body.unpaid.length, page.body.data.length);
+  } finally {
+    await request(app).put("/admin/api/templates/red_lip_gloss").set(auth).send({ is_paid: false }).expect(200);
+  }
+});
+
 test("admin: prompt fields exist only for the APIs that take them", async () => {
   const auth = await adminLogin();
   const { body } = await request(app).get("/admin/api/features").set(auth).expect(200);

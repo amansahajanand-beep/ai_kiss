@@ -33,7 +33,7 @@ export const tplOut = (t) => ({
   id: t.slug, name: t.name, tagline: t.tagline || "", category: t.category, feature: t.feature,
   options: t.options || {}, preview_url: t.preview_url || "",
   gender: t.gender || "all", min_people: t.min_people ?? 1, aspect_ratio: t.aspect_ratio || "9:16",
-  order: t.order ?? 0, active: t.active !== false,
+  order: t.order ?? 0, active: t.active !== false, is_paid: t.is_paid === true,
 });
 
 const byOrder = (a, b) => (a.order - b.order) || String(a.name).localeCompare(b.name);
@@ -95,7 +95,7 @@ export async function seedCatalog() {
   await Template.insertMany(templates.map((t) => ({
     slug: t.id, name: t.name, tagline: t.tagline, category: t.category, feature: t.feature, options: t.options,
     preview_url: (t.preview_url || "").replace(/^https?:\/\/[^/]+/i, ""), gender: t.gender, // placeholder host dropped
-    min_people: t.min_people, aspect_ratio: t.aspect_ratio, order: t.order,
+    min_people: t.min_people, aspect_ratio: t.aspect_ratio, order: t.order, is_paid: t.is_paid === true,
   })));
   console.log(`Catalog seeded from ${config.seedFile}: ${categories.length} categories, ${templates.length} templates`);
 }
