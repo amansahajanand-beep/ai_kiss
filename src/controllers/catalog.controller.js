@@ -28,8 +28,7 @@ export const listImages = async (req, res) => {
   const items = all.slice((page - 1) * limit, page * limit).map((t) => cat.toDto(t, req));
 
   res.json({
-    data: items, // kept for older apps
-    // The same page split by template.is_paid (newer apps).
+    // One page of templates, split by template.is_paid.
     paid: items.filter((t) => t.is_paid),
     unpaid: items.filter((t) => !t.is_paid),
     pagination: {
